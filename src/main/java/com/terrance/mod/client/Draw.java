@@ -25,4 +25,44 @@ final class Draw {
             quad(v, m, from.add(off), from.subtract(off), to.subtract(off), to.add(off), r, g, b, alpha);
         }
     }
+
+    /** Flat glowing ring on the ground (or in the air). */
+    static void ring(VertexConsumer v, Matrix4f m, Vec3 c, double inner, double outer,
+                     float r, float g, float b, float alpha) {
+        for (int i = 0; i < 40; i++) {
+            double a = i * Math.PI / 20, n = (i + 1) * Math.PI / 20;
+            quad(v, m, polar(c, inner, a, 0), polar(c, outer, a, 0), polar(c, outer, n, 0), polar(c, inner, n, 0),
+                    r, g, b, alpha);
+        }
+    }
+
+    /** Upright glowing wall in a circle, used for the shockwave. */
+    static void wall(VertexConsumer v, Matrix4f m, Vec3 c, double radius, double height,
+                     float r, float g, float b, float alpha) {
+        for (int i = 0; i < 40; i++) {
+            double a = i * Math.PI / 20, n = (i + 1) * Math.PI / 20;
+            quad(v, m, polar(c, radius, a, 0), polar(c, radius, a, height), polar(c, radius, n, height),
+                    polar(c, radius, n, 0), r, g, b, alpha);
+        }
+    }
+
+    /** Glowing ball made of crossed rings. */
+    static void orb(VertexConsumer v, Matrix4f m, Vec3 c, double radius, double spin,
+                    float r, float g, float b, float alpha) {
+        for (int k = 0; k < 4; k++) {
+            double tilt = spin + k * Math.PI / 4;
+            Vec3 last = c.add(Math.cos(tilt) * radius, 0, Math.sin(tilt) * radius);
+            for (int i = 1; i <= 20; i++) {
+                double a = i * Math.PI / 10;
+                Vec3 next = c.add(Math.cos(a) * Math.cos(tilt) * radius, Math.sin(a) * radius,
+                        Math.cos(a) * Math.sin(tilt) * radius);
+                beam(v, m, last, next, radius * 0.18, 0, r, g, b, alpha);
+                last = next;
+            }
+        }
+    }
+
+    private static Vec3 polar(Vec3 c, double radius, double angle, double up) {
+        return c.add(Math.cos(angle) * radius, up, Math.sin(angle) * radius);
+    }
 }

@@ -55,7 +55,8 @@ public class BlackHole extends Entity {
         if (tickCount % 30 == 1) playSound(SoundEvents.BEACON_AMBIENT, 4.0F, 0.5F);
 
         for (Entity e : level.getEntities(this, getBoundingBox().inflate(RANGE))) {
-            if (e == owner || e instanceof Terrance || e instanceof BlackHole) continue;
+            if (e == owner || e instanceof BlackHole || e instanceof Terrance) continue;
+            if (e instanceof LivingEntity && !Terrance.canHurt(e)) continue;
             if (e instanceof Player p && (p.isCreative() || p.isSpectator())) continue;
             Vec3 pull = c.subtract(e.position().add(0, e.getBbHeight() / 2, 0));
             double dist = pull.length();
