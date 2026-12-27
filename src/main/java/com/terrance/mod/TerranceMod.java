@@ -34,6 +34,14 @@ public class TerranceMod {
     public static final RegistryObject<Item> SPAWN_EGG = ITEMS.register("terrance_spawn_egg",
             () -> new ForgeSpawnEggItem(TERRANCE, 0xA855D6, 0xEAEA4A, new Item.Properties()));
 
+    public static final RegistryObject<EntityType<EggToilet>> EGG_TOILET = ENTITIES.register("egg_toilet",
+            () -> EntityType.Builder.of(EggToilet::new, MobCategory.MONSTER)
+                    .sized(1.2F, 1.6F).clientTrackingRange(10).updateInterval(1).build("egg_toilet"));
+
+    // white tint so the custom icon shows its own colours
+    public static final RegistryObject<Item> EGG_TOILET_EGG = ITEMS.register("egg_toilet_spawn_egg",
+            () -> new ForgeSpawnEggItem(EGG_TOILET, 0xFFFFFF, 0xFFFFFF, new Item.Properties()));
+
     public TerranceMod() {
         IEventBus bus = FMLJavaModLoadingContext.get().getModEventBus();
         ENTITIES.register(bus);
@@ -45,11 +53,13 @@ public class TerranceMod {
 
     private void attributes(EntityAttributeCreationEvent event) {
         event.put(TERRANCE.get(), Terrance.createAttributes().build());
+        event.put(EGG_TOILET.get(), EggToilet.createAttributes().build());
     }
 
     private void creativeTab(BuildCreativeModeTabContentsEvent event) {
         if (event.getTabKey() == CreativeModeTabs.SPAWN_EGGS) {
             event.accept(SPAWN_EGG);
+            event.accept(EGG_TOILET_EGG);
         }
     }
 }
