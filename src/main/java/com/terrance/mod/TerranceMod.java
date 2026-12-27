@@ -40,6 +40,7 @@ public class TerranceMod {
         ITEMS.register(bus);
         bus.addListener(this::attributes);
         bus.addListener(this::creativeTab);
+        Net.register();
     }
 
     private void attributes(EntityAttributeCreationEvent event) {

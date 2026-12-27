@@ -4,6 +4,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -40,8 +43,8 @@ import java.util.Set;
 
 public class Terrance extends Monster {
     public static final int NONE = 0, LASER = 1, HOLE = 2, SLAM = 3, BELLY = 4,
-            METEORS = 5, STORM = 6, BLINK = 7, GRAVITY = 8;
-    private static final int[] DURATION = {0, 60, 25, 55, 80, 90, 70, 20, 60};
+            METEORS = 5, STORM = 6, BLINK = 7, GRAVITY = 8, GODDESS = 9;
+    private static final int[] DURATION = {0, 60, 25, 55, 80, 90, 70, 20, 60, 260};
 
     // synced to the client so it can draw the effects
     private static final EntityDataAccessor<Integer> ATTACK =
@@ -52,6 +55,7 @@ public class Terrance extends Monster {
             SynchedEntityData.defineId(Terrance.class, EntityDataSerializers.BLOCK_POS);
 
     private int attackStart;
+    private boolean usedGoddess; // only once per Terrance
 
     private final ServerBossEvent bossBar = new ServerBossEvent(
             Component.literal("Terrance"), BossEvent.BossBarColor.PURPLE, BossEvent.BossBarOverlay.PROGRESS);
@@ -152,6 +156,25 @@ public class Terrance extends Monster {
     }
 
     @Override
+    public boolean hurt(DamageSource source, float amount) {
+        // untouchable during the cutscene (/kill still works)
+        if (getAttack() == GODDESS && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return false;
+        return super.hurt(source, amount);
+    }
+
+    @Override
+    public void addAdditionalSaveData(CompoundTag tag) {
+        super.addAdditionalSaveData(tag);
+        tag.putBoolean("UsedGoddess", usedGoddess);
+    }
+
+    @Override
+    public void readAdditionalSaveData(CompoundTag tag) {
+        super.readAdditionalSaveData(tag);
+        usedGoddess = tag.getBoolean("UsedGoddess");
+    }
+
+    @Override
     protected float getStandingEyeHeight(Pose pose, EntityDimensions size) {
         return 4.5F;
     }
@@ -243,6 +266,8 @@ public class Terrance extends Monster {
             if (sees && dist < 32) { options.add(LASER); options.add(HOLE); options.add(BELLY); }
             options.remove(Integer.valueOf(last));
             chosen = options.get(random.nextInt(options.size()));
+            // the finisher: once, when a player gets him down to 35% health
+            if (!usedGoddess && t instanceof Player && getHealth() <= getMaxHealth() * 0.35F) chosen = GODDESS;
             return true;
         }
 
@@ -263,6 +288,12 @@ public class Terrance extends Monster {
             LivingEntity t = getTarget();
             if (t != null) entityData.set(AIM, t.blockPosition());
             entityData.set(ATTACK, chosen);
+            if (chosen == GODDESS) {
+                usedGoddess = true;
+                for (ServerPlayer p : ((ServerLevel) level()).players()) {
+                    if (p.distanceTo(Terrance.this) <= 900) Net.playCutscene(p);
+                }
+            }
             switch (chosen) {
                 case LASER -> playSound(SoundEvents.BEACON_ACTIVATE, 3.0F, 1.6F);
                 case BELLY -> playSound(SoundEvents.WARDEN_SONIC_CHARGE, 4.0F, 0.6F);
@@ -294,7 +325,25 @@ public class Terrance extends Monster {
                 case STORM -> storm();
                 case BLINK -> blink(t);
                 case GRAVITY -> gravity();
+                case GODDESS -> goddess();
                 default -> {}
+            }
+        }
+
+        private void goddess() { // the hit lands when the cutscene does
+            getNavigation().stop();
+            if (time != 200) return;
+            ServerLevel server = (ServerLevel) level();
+            Vec3 centre = aim();
+            List<LivingEntity> doomed = new ArrayList<>();
+            for (Entity e : server.getAllEntities()) {
+                double dx = e.getX() - centre.x, dz = e.getZ() - centre.z;
+                if (dx * dx + dz * dz <= 900 * 900 && canHurt(e)) doomed.add((LivingEntity) e);
+            }
+            for (LivingEntity e : doomed) hit(e, 1000.0F);
+            // "/gamerule mobGriefing false" keeps the terrain safe
+            if (server.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)) {
+                Nuke.start(server, BlockPos.containing(centre));
             }
         }
 
